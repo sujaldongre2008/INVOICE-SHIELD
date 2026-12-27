@@ -9,6 +9,7 @@ import {
   type DragEvent,
   type FormEvent,
 } from "react";
+import { InlineHighlightsViewer } from "@/components/shared/inline-highlights-viewer";
 import { PageHeader } from "@/components/workspace/page-header";
 import {
   AlertTriangleIcon,
@@ -25,6 +26,7 @@ import {
   UploadIcon,
 } from "@/components/ui";
 import { parseEmailFile } from "@/lib/eml-parser";
+import { runOfflineRulesAnalysis } from "@/lib/rules/message-rules";
 import {
   SAMPLE_MESSAGES,
   getSampleMessageById,
@@ -70,6 +72,7 @@ export function ScanClient({
   >(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPreview, setShowPreview] = useState(true);
 
   const saveToHistory = saveToHistoryOverride ?? preferences.autoSaveScans;
 
@@ -77,6 +80,15 @@ export function ScanClient({
     () => extractUrlsFromText(body).length,
     [body]
   );
+
+  const instantPreview = useMemo(() => {
+    if (!body.trim()) return null;
+    return runOfflineRulesAnalysis({
+      sender: sender.trim(),
+      subject: subject.trim(),
+      body,
+    });
+  }, [body, sender, subject]);
 
   function loadSample(sampleId: string) {
     const sample = getSampleMessageById(sampleId);
@@ -477,6 +489,41 @@ export function ScanClient({
           </Card>
         </div>
       </div>
+
+      {/* Full-width instant Layer 1 offline rule-based preview */}
+      {instantPreview && (
+        <Card className="mt-6">
+          <CardHeader className="mb-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <CardTitle>Instant rule-based preview</CardTitle>
+                <SeverityBadge level={instantPreview.concern} />
+              </div>
+              <CardDescription>
+                Runs locally in your browser using deterministic Layer 1 checks
+                (zero external requests). Click &ldquo;Run Full AI Analysis&rdquo;
+                above for Gemini reasoning and Quote Gate verification.
+              </CardDescription>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowPreview((prev) => !prev)}
+            >
+              {showPreview ? "Hide preview" : "Show preview"}
+            </Button>
+          </CardHeader>
+
+          {showPreview && (
+            <InlineHighlightsViewer
+              sender={sender.trim() || undefined}
+              subject={subject.trim() || undefined}
+              body={body}
+              highlights={instantPreview.inlineHighlights}
+            />
+          )}
+        </Card>
+      )}
     </div>
   );
 }
