@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ResultActionPanels } from "@/components/results/result-action-panels";
 import { InlineHighlightsViewer } from "@/components/shared/inline-highlights-viewer";
 import { PageHeader } from "@/components/workspace/page-header";
@@ -22,6 +22,7 @@ import {
   SparklesIcon,
   buttonClassName,
 } from "@/components/ui";
+import { downloadInvestigationPdf } from "@/lib/pdf-export";
 import {
   InvestigationRecordSchema,
   type ConcernLevel,
@@ -98,7 +99,8 @@ function formatDateTime(iso: string): string {
 }
 
 export function ResultDetailClient({ id }: { id: string }) {
-  const { hydrated, investigations } = useWorkspaceStore();
+  const { hydrated, investigations, preferences } = useWorkspaceStore();
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const savedRecord = useMemo(
     () => investigations.find((item) => item.id === id),
@@ -167,10 +169,18 @@ export function ResultDetailClient({ id }: { id: string }) {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => window.print()}
+              disabled={exportingPdf}
+              onClick={async () => {
+                setExportingPdf(true);
+                try {
+                  await downloadInvestigationPdf(record, preferences);
+                } finally {
+                  setExportingPdf(false);
+                }
+              }}
             >
               <DownloadIcon width={14} height={14} />
-              <span>Export PDF</span>
+              <span>{exportingPdf ? "Exporting…" : "Export PDF"}</span>
             </Button>
           </>
         }
