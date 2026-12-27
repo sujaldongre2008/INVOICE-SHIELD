@@ -2,17 +2,20 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
+import { ResultActionPanels } from "@/components/results/result-action-panels";
 import { InlineHighlightsViewer } from "@/components/shared/inline-highlights-viewer";
 import { PageHeader } from "@/components/workspace/page-header";
 import {
   AlertTriangleIcon,
   ArrowLeftIcon,
+  Button,
   Card,
   CardDescription,
   CardHeader,
   CardTitle,
   CheckCircleIcon,
   CopyButton,
+  DownloadIcon,
   EmptyState,
   FileSearchIcon,
   SeverityBadge,
@@ -97,12 +100,18 @@ function formatDateTime(iso: string): string {
 export function ResultDetailClient({ id }: { id: string }) {
   const { hydrated, investigations } = useWorkspaceStore();
 
+  const savedRecord = useMemo(
+    () => investigations.find((item) => item.id === id),
+    [id, investigations]
+  );
+
   const record = useMemo(() => {
-    const saved = investigations.find((item) => item.id === id);
-    if (saved) return saved;
+    if (savedRecord) return savedRecord;
     if (!hydrated) return undefined;
     return readEphemeralRecord(id);
-  }, [hydrated, id, investigations]);
+  }, [hydrated, id, savedRecord]);
+
+  const isSaved = Boolean(savedRecord);
 
   if (!record) {
     return (
@@ -149,11 +158,21 @@ export function ResultDetailClient({ id }: { id: string }) {
         title="Analysis Results"
         description={`${sourceLabel} · ${formatDateTime(result.analyzedAt)}`}
         actions={
-          <CopyButton
-            text={buildCopySummary(record)}
-            label="Copy Summary"
-            copiedLabel="Summary Copied"
-          />
+          <>
+            <CopyButton
+              text={buildCopySummary(record)}
+              label="Copy Summary"
+              copiedLabel="Summary Copied"
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => window.print()}
+            >
+              <DownloadIcon width={14} height={14} />
+              <span>Export PDF</span>
+            </Button>
+          </>
         }
       />
 
@@ -332,6 +351,9 @@ export function ResultDetailClient({ id }: { id: string }) {
           </div>
         )}
       </Card>
+
+      {/* Interactive technical checks, links, checklist, blind spots & notes */}
+      <ResultActionPanels key={record.id} record={record} isSaved={isSaved} />
     </div>
   );
 }
