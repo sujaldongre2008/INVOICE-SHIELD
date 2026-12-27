@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>InvoiceShield Inspector</title>
+    <style>
+      body {
+        width: 340px;
+        margin: 0;
+        padding: 14px;
+        background: #050a14;
+        color: #f1f5f9;
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 12px;
+      }
+      .brand {
+        font-size: 14px;
+        font-weight: 700;
+        color: #f8fafc;
+        margin: 0 0 2px;
+      }
+      .sub {
+        color: #94a3b8;
+        font-size: 11px;
+        margin: 0 0 12px;
+      }
+      .card {
+        background: #0c1425;
+        border: 1px solid #1b2842;
+        border-radius: 10px;
+        padding: 10px;
+        margin-bottom: 10px;
+      }
+      label {
+        display: block;
+        color: #94a3b8;
+        font-size: 11px;
+        margin-bottom: 4px;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 7px 9px;
+        border-radius: 7px;
+        border: 1px solid #263656;
+        background: #050a14;
+        color: #f1f5f9;
+        font-family: monospace;
+        font-size: 11px;
+      }
+      button {
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid #3b82f6;
+        background: #2563eb;
+        color: #fff;
+        font-weight: 600;
+        font-size: 12px;
+        cursor: pointer;
+        margin-top: 6px;
+      }
+      button.secondary {
+        background: #111b30;
+        border-color: #263656;
+        color: #e2e8f0;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .high { background: rgba(239,68,68,.15); color: #f87171; border: 1px solid rgba(239,68,68,.4); }
+      .medium { background: rgba(245,158,11,.15); color: #fbbf24; border: 1px solid rgba(245,158,11,.4); }
+      .low { background: rgba(16,185,129,.15); color: #34d399; border: 1px solid rgba(16,185,129,.4); }
+      .muted { color: #64748b; font-size: 11px; line-height: 1.4; }
+      ul { margin: 6px 0 0; padding-left: 16px; color: #cbd5e1; }
+    </style>
+  </head>
+  <body>
+    <h1 class="brand">InvoiceShield</h1>
+    <p class="sub">Local-first Gmail Fraud Inspector · No OAuth or passwords</p>
+
+    <div class="card">
+      <label for="backend-url">Dashboard backend URL</label>
+      <input id="backend-url" type="url" value="http://localhost:3000" />
+      <button id="btn-local" class="secondary" type="button">
+        Run Local Check on Open Email
+      </button>
+      <button id="btn-ai" type="button" disabled>
+        Send to /api/analyze (Optional AI)
+      </button>
+    </div>
+
+    <div id="output" class="card" hidden></div>
+
+    <p class="muted">
+      Privacy note: Emails are screened locally first. SPF/DKIM/DMARC headers
+      cannot be verified from Gmail DOM alone — upload the .eml file in the
+      InvoiceShield dashboard to inspect headers.
+    </p>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

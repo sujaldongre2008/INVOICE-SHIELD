@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "InvoiceShield — Gmail Fraud Inspector",
+  "version": "0.1.0",
+  "description": "Privacy-first prototype that checks opened Gmail messages locally for invoice redirection and phishing signals. No OAuth or passwords required.",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": [
+    "https://mail.google.com/*",
+    "http://localhost:3000/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "InvoiceShield Inspector"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://mail.google.com/*"],
+      "js": ["rules.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
