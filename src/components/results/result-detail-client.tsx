@@ -115,6 +115,16 @@ export function ResultDetailClient({ id }: { id: string }) {
 
   const isSaved = Boolean(savedRecord);
 
+  if (!hydrated && !record) {
+    return (
+      <div className="space-y-6 animate-pulse" aria-busy="true">
+        <div className="h-16 rounded-xl bg-surface-elevated" />
+        <div className="h-28 rounded-2xl bg-surface" />
+        <div className="h-64 rounded-2xl bg-surface" />
+      </div>
+    );
+  }
+
   if (!record) {
     return (
       <div>

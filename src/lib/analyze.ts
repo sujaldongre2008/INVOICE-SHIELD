@@ -64,15 +64,36 @@ function mergeConcernLevel(
     : ruleConcern;
 }
 
+function classifyBlindSpotTopic(text: string): string | null {
+  const lower = text.toLowerCase();
+  if (/(spf|dkim|dmarc|cryptographic header|authentication header)/.test(lower)) {
+    return "auth_headers";
+  }
+  if (/(destination page|redirect target|never fetched|never opened|not visited|unvisited)/.test(lower)) {
+    return "url_destination";
+  }
+  if (/(bank account|beneficiary|account number|ownership)/.test(lower)) {
+    return "bank_ownership";
+  }
+  if (/(invoice #|actual invoice|accounting|actually owe|legitimacy of the invoice)/.test(lower)) {
+    return "invoice_validity";
+  }
+  return null;
+}
+
 function dedupeStrings(values: string[]): string[] {
   const seen = new Set<string>();
+  const seenTopics = new Set<string>();
   const out: string[] = [];
   for (const val of values) {
     const trimmed = val.trim();
     if (!trimmed) continue;
     const key = trimmed.toLowerCase();
     if (seen.has(key)) continue;
+    const topic = classifyBlindSpotTopic(trimmed);
+    if (topic && seenTopics.has(topic)) continue;
     seen.add(key);
+    if (topic) seenTopics.add(topic);
     out.push(trimmed);
   }
   return out;
@@ -93,22 +114,48 @@ function mergeNonOverlappingHighlights(
   return combined.map((item, idx) => ({ ...item, index: idx + 1 }));
 }
 
+function classifyNextStepTopic(text: string): string | null {
+  const lower = text.toLowerCase();
+  if (/(call the (?:vendor|supplier)|phone number|known phone|independently by phone)/.test(lower)) {
+    return "callback_verify";
+  }
+  if (/(hold|pause|do not (?:pay|send|wire)|stop payment)/.test(lower)) {
+    return "hold_payment";
+  }
+  if (/(do not click|avoid clicking|never click|embedded link)/.test(lower)) {
+    return "avoid_links";
+  }
+  if (/(\.eml|spf|dkim|dmarc)/.test(lower)) {
+    return "check_eml";
+  }
+  if (/(cert-in|cybercrime|report)/.test(lower)) {
+    return "report";
+  }
+  return null;
+}
+
 function mergeNextSteps(base: NextStep[], extraLabels: string[]): NextStep[] {
   const seen = new Set(base.map((s) => s.label.trim().toLowerCase()));
+  const seenTopics = new Set(
+    base.map((s) => classifyNextStepTopic(s.label)).filter((t): t is string => Boolean(t))
+  );
   const merged = [...base];
   for (const label of extraLabels) {
     const clean = label.trim();
     if (!clean) continue;
     const key = clean.toLowerCase();
     if (seen.has(key)) continue;
+    const topic = classifyNextStepTopic(clean);
+    if (topic && seenTopics.has(topic)) continue;
     seen.add(key);
+    if (topic) seenTopics.add(topic);
     merged.push({
       id: `ns-ai-${merged.length + 1}`,
       label: clean,
       completed: false,
     });
   }
-  return merged.slice(0, 10);
+  return merged.slice(0, 7);
 }
 
 /**
@@ -172,11 +219,14 @@ export async function analyzeMessage(
 
   const aiRaw = await callGeminiJson(prompts);
   if (!aiRaw.ok) {
+    const reasonLabel = aiRaw.status
+      ? `${aiRaw.reason} ${aiRaw.status}`
+      : aiRaw.reason;
     return {
       concern: offline.concern,
       headline: offline.headline,
       summary: offline.summary,
-      aiDisclaimer: `${OFFLINE_DISCLAIMER} (${aiRaw.reason})`,
+      aiDisclaimer: `${OFFLINE_DISCLAIMER} (${reasonLabel})`,
       indicators: offline.indicators,
       evidenceQuotes: offline.evidenceQuotes,
       droppedQuotesCount: 0,

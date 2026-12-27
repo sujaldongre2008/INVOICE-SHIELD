@@ -87,7 +87,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | Variable | Required | Description |
 | :--- | :--- | :--- |
 | `GEMINI_API_KEY` | Optional | Server-side Gemini API key from Google AI Studio (`aistudio.google.com/apikey`). Never exposed to browsers. |
-| `GEMINI_MODEL` | Optional | Defaults to `gemini-2.5-flash`. |
+| `GEMINI_MODEL` | Optional | Defaults to `gemini-3.5-flash-lite`. |
 
 ### Verification Commands
 

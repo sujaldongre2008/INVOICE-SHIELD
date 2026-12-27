@@ -140,9 +140,9 @@ export function applyQuoteGate(
   candidates: CandidateQuote[],
   options: { existingQuotes?: EvidenceQuote[] } = {}
 ): QuoteGateResult {
-  const seenKeys = new Set<string>();
+  const seenKeys: string[] = [];
   for (const existing of options.existingQuotes ?? []) {
-    seenKeys.add(collapseWhitespace(existing.quote).toLowerCase());
+    seenKeys.push(collapseWhitespace(existing.quote).toLowerCase());
   }
 
   const verifiedQuotes: EvidenceQuote[] = [];
@@ -159,11 +159,17 @@ export function applyQuoteGate(
     }
 
     const dedupeKey = collapseWhitespace(match.exactText).toLowerCase();
-    if (seenKeys.has(dedupeKey)) {
-      // Skip duplicate verbatim quotes already captured by rules or earlier AI entry
+    const isDuplicateOrContained = seenKeys.some(
+      (existingKey) =>
+        existingKey === dedupeKey ||
+        (dedupeKey.length >= 16 && existingKey.includes(dedupeKey)) ||
+        (existingKey.length >= 16 && dedupeKey.includes(existingKey))
+    );
+    if (isDuplicateOrContained) {
+      // Skip duplicate or substring-overlapping quotes already captured
       continue;
     }
-    seenKeys.add(dedupeKey);
+    seenKeys.push(dedupeKey);
 
     const verifiedQuote: EvidenceQuote = {
       id: cand.id ?? `ev-ai-${verifiedQuotes.length + 1}`,

@@ -106,7 +106,7 @@ describe("Server-only Gemini API client", () => {
 
     const abortErr = new Error("aborted");
     abortErr.name = "AbortError";
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(abortErr);
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(abortErr);
 
     const timedOut = await callGeminiJson({
       systemPrompt: "sys",

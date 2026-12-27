@@ -1,5 +1,7 @@
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
-const DEFAULT_TIMEOUT_MS = 12_000;
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const FALLBACK_GEMINI_MODEL = "gemini-3.1-flash-lite-preview";
+const DEFAULT_TIMEOUT_MS = 18_000;
+const RETRY_DELAY_MS = 500;
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export type GeminiFailureReason =
@@ -71,24 +73,28 @@ function extractCandidateText(payload: unknown): string | null {
  * - Uses an AbortController timeout and returns structured failure objects
  *   so callers can fall back seamlessly to offline Layer 1 rules.
  */
-export async function callGeminiJson(
-  request: GeminiJsonRequest
-): Promise<GeminiJsonResult> {
-  assertServerSide();
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
-    return {
-      ok: false,
-      reason: "missing_key",
-      message: "GEMINI_API_KEY is not configured; using offline rule analysis.",
-    };
+function isRetryableFailure(result: GeminiJsonResult): boolean {
+  if (result.ok) return false;
+  if (result.reason === "timeout" || result.reason === "network_error") {
+    return true;
   }
+  return (
+    result.reason === "http_error" &&
+    (result.status === 429 || (result.status !== undefined && result.status >= 500))
+  );
+}
 
-  const model = request.model?.trim() || getConfiguredGeminiModel();
-  const timeoutMs = request.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+async function callSingleModel(
+  apiKey: string,
+  model: string,
+  request: GeminiJsonRequest,
+  timeoutMs: number
+): Promise<GeminiJsonResult> {
   const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`;
-
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -163,4 +169,35 @@ export async function callGeminiJson(
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+export async function callGeminiJson(
+  request: GeminiJsonRequest
+): Promise<GeminiJsonResult> {
+  assertServerSide();
+
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return {
+      ok: false,
+      reason: "missing_key",
+      message: "GEMINI_API_KEY is not configured; using offline rule analysis.",
+    };
+  }
+
+  const primaryModel = request.model?.trim() || getConfiguredGeminiModel();
+  const timeoutMs = request.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+
+  const firstAttempt = await callSingleModel(apiKey, primaryModel, request, timeoutMs);
+  if (firstAttempt.ok || !isRetryableFailure(firstAttempt)) {
+    return firstAttempt;
+  }
+
+  // Brief retry using fallback model for transient 429 / 5xx / network blips
+  await sleep(RETRY_DELAY_MS);
+  const retryModel =
+    !request.model && primaryModel !== FALLBACK_GEMINI_MODEL
+      ? FALLBACK_GEMINI_MODEL
+      : primaryModel;
+  return callSingleModel(apiKey, retryModel, request, timeoutMs);
 }

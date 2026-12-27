@@ -120,6 +120,14 @@ const CONCERN_RANK: Record<ConcernLevel, number> = {
   low: 1,
 };
 
+function isSentenceBoundaryDot(text: string, index: number): boolean {
+  const ch = text[index];
+  if (ch !== "." && ch !== "!" && ch !== "?") return false;
+  // Ignore dots inside URLs, domains, emails, or decimal amounts (e.g. "$18,450.00", "a.xyz")
+  const next = text[index + 1];
+  return next === undefined || /\s/.test(next);
+}
+
 function expandToSentenceBounds(
   text: string,
   matchStart: number,
@@ -134,23 +142,24 @@ function expandToSentenceBounds(
 
   let start = matchStart;
   while (start > lineStart) {
-    const ch = text[start - 1];
-    if (ch === "." || ch === "!" || ch === "?") break;
+    if (isSentenceBoundaryDot(text, start - 1)) break;
     start -= 1;
   }
 
   let end = matchEnd;
   while (end < lineEnd) {
-    const ch = text[end];
+    if (isSentenceBoundaryDot(text, end)) {
+      end += 1;
+      break;
+    }
     end += 1;
-    if (ch === "." || ch === "!" || ch === "?") break;
   }
 
   while (start < matchStart && /\s/.test(text[start])) start += 1;
   while (end > matchEnd && /\s/.test(text[end - 1])) end -= 1;
 
   // Fallback to exact match if expanded clause is excessively long.
-  if (end - start > 240) {
+  if (end - start > 260) {
     return { start: matchStart, end: matchEnd };
   }
   return { start, end };
